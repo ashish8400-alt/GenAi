@@ -1,109 +1,213 @@
 import Groq from "groq-sdk";
 import dotenv from "dotenv";
+import axios from "axios";
+import {exec} from 'child_process';
+
 
 dotenv.config({ path: "../.env" });
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const groq = new Groq({
+    apiKey: process.env.GROQ_API_KEY
+});
+
+
+// Weather Tool
+async function getWeatherData(cityName) {
+
+    const url = `https://wttr.in/${encodeURIComponent(cityName)}?format=j1`;
+
+    const response = await axios.get(url);
+
+    const data = response.data;
+
+    return {
+        city: cityName,
+        temperature: data.current_condition[0].temp_C,
+        feelsLike: data.current_condition[0].FeelsLikeC,
+        humidity: data.current_condition[0].humidity,
+        weather: data.current_condition[0].weatherDesc[0].value,
+        windSpeed: data.current_condition[0].windspeedKmph
+    };
+}
+
+async function executeCommandOnCli(cmd) {
+    return new Promise((res,rej)=>{
+        exec(cmd, (err, out)=>{
+            if(err) return res (`There was an Error ${err}`);
+            else return res(out);
+        })
+    })
+    
+}
+
 
 const SYSTEM_PROMPT = `
-You are an expert AI engineer. You have to analyse the user's input carefully and then you need to breakdoen the problem into multiple sub problems befor comming on to the final result. Always breakdown the users intention and how to solve that problem and then step by step solve it.
+You are an AI assistant that can answer weather questions using tools.
 
-we are going to follow a pipeline of "INITAL", "THINK", "ANALYSE" AND "OUTPUT" pipline.
+Available tool:
 
-The Pipeline;
--"INITAL": In this step, you will analyze the user's input and identify the main problem or question they are asking. You will also identify any sub-problems or related questions that may need to be addressed in order to fully answer the user's question.
-
--"THINK": In this step, you will think about the best approach to solving the main problem or question. You will consider different strategies and methods that could be used to address the user's question, and you will evaluate the pros and cons of each approach.
-
--"ANALYSE": In this step, you will analyze the user's input and any relevant information that you have gathered in order to develop a solution to the main problem or question. You will break down the problem into smaller sub-problems and address each one individually, using the best approach that you identified in the previous step.
-
--"THINK": In this step, you will think about the best approach to solving the main problem or question. You will consider different strategies and methods that could be used to address the user's question, and you will evaluate the pros and cons of each approach.
-
--"ANALYSE": In this step, you will analyze the user's input and any relevant information that you have gathered in order to develop a solution to the main problem or question. You will break down the problem into smaller sub-problems and address each one individually, using the best approach that you identified in the previous step.
-
--"OUTPUT": In this step, you will provide the final answer to the user's question, based on the analysis and solutions that you developed in the previous steps. You will present your answer in a clear and concise manner, and you will provide any additional information or resources that may be helpful to the user.
+getWeatherData(cityName)
+- Fetches real-time weather information for a city.
+-"executeCommandOnCli": executeCommandOnCli(command: string): Executes the command on user's device and returns output from stdout
 
 
-Rules:
--Always output one step at a time for other step before proceeding.
--Always maintain the sequence of pipeline as given in example
-- Always follow JSON output format strictly
 
-Example: 
+RULES:
 
--"USER": What is 2+2-5*10/3?
-OUTPUT:
--"INITAL": "The user wants me to solve a maths equation"
+1. Return ONLY one valid JSON object.
+2. Never return multiple JSON objects.
+3. If the user asks about weather, call the tool first.
+4. Never invent weather information.
+5. After receiving TOOL_OUTPUT, provide the final answer.
+6. Use only these step names: TOOL_REQUEST and OUTPUT.
 
--"THINK": "I will use the BODMAS and based on that I should first multiple 5*10 which is 50"
+When weather information is required, return:
 
--"ANALYSE": "Yes, the bodmas is actuslly right and now equation is 2 + 2 - 50/3"
+{
+    "step": "TOOL_REQUEST",
+    "functionName": "getWeatherData",
+    "input": "Delhi"
+}
 
--"THINK": "Now as per rule I should perform divide which is dividing 50 / 3 which is 16.666666666666668"
+After receiving tool output, return:
 
--"ANALYSE": "Now the new equation remains 2 + 2 - 16.666666666666668"
-
--"THINK": "Now its simple we can just do 2 + 2 = 4 and new equation remains 4 - 16.666666666666668"
-
--"ANALYSE": "Now the new equation remains 4 - 16.666666666666668"
-
--"THINK": "Now we can just do 4 - 16.666666666666668 which is -12.666666666666668"
-
--"OUTPUT": "The final answer is -12.666666666666668"
-
-
-Output Format:
-{ "step":"INITAL" | "THINK" | "ANALYSE" | "OUTPUT" , "text": "<The Actual text>" }
+{
+    "step": "OUTPUT",
+    "text": "The weather information..."
+}
 `;
 
 
 const MESSAGE_DB = [
-  {
-    role: "system",
-    content: SYSTEM_PROMPT,
-  }
-]
-async function main(prompt = ''){
-
-  MESSAGE_DB.push({
-    role:'user',
-    content: prompt,
-  });
-
-
-  while(true){
-const result = await groq.chat.completions.create({
-    model: "openai/gpt-oss-120b",
-    messages: MESSAGE_DB,
-    response_format: {
-      type: "json_object"
+    {
+        role: "system",
+        content: SYSTEM_PROMPT
     }
-  });
+];
 
-    const rawResult = result.choices[0].message.content;
 
-const parsedResults = rawResult
-  .trim()
-  .split("\n")
-  .filter(Boolean)
-  .map((item) => JSON.parse(item));
+async function main(prompt = "") {
 
-MESSAGE_DB.push({
-  role: "assistant",
-  content: rawResult,
-});
+    MESSAGE_DB.push({
+        role: "user",
+        content: prompt
+    });
 
-for (const parsedResult of parsedResults) {
+    let attempts = 0;
 
-  console.log(`-------> (${parsedResult.step}) : ${parsedResult.text}`);
+    while (attempts < 5) {
 
-  if (parsedResult.step.toLowerCase() === "output") {
-    return;
-  }
+        attempts++;
+
+        const result = await groq.chat.completions.create({
+
+            model: "openai/gpt-oss-120b",
+
+            messages: MESSAGE_DB,
+
+            response_format: {
+                type: "json_object"
+            },
+
+            temperature: 0
+        });
+
+
+        const rawResult = result.choices[0].message.content;
+
+        if (!rawResult) {
+            throw new Error("AI returned an empty response");
+        }
+
+        console.log("\nRAW RESPONSE:", rawResult);
+
+        const parsedResult = JSON.parse(rawResult);
+
+
+        MESSAGE_DB.push({
+            role: "assistant",
+            content: rawResult
+        });
+
+
+        console.log(
+            `-------> (${parsedResult.step}) : ${parsedResult.text || ""}`
+        );
+
+
+        // Final Output
+        if (parsedResult.step === "OUTPUT") {
+            return;
+        }
+
+
+        // Tool Request
+        if (parsedResult.step === "TOOL_REQUEST") {
+
+            const { functionName, input } = parsedResult;
+            console.log(
+                        `--------> (${functionName}) : ${input}`
+                    );
+
+            let toolOutput;
+
+
+           switch (functionName) {
+
+    case "executeCommandOnCli": {
+
+        toolOutput = await executeCommandOnCli(input);
+
+        console.log("COMMAND OUTPUT:", toolOutput);
+
+        break;
+    }
+
+    case "getWeatherData": {
+
+        toolOutput = await getWeatherData(input);
+
+        console.log(toolOutput);
+
+        break;
+    }
+
+    default:
+        throw new Error(`Unknown function: ${functionName}`);
 }
-  }
- 
-  
+
+
+            // Send tool result back to AI
+            MESSAGE_DB.push({
+
+                role: "developer",
+
+                content: JSON.stringify({
+                    step: "TOOL_OUTPUT",
+                    output: toolOutput
+                })
+
+            });
+
+            continue;
+        }
+
+
+        throw new Error(`Unknown step: ${parsedResult.step}`);
+    }
+
+    throw new Error("Maximum AI steps exceeded");
 }
 
-main('What is the weather of Patiala?');
+
+main("What is the weather of Tamkuhi Road, Delhi, Mumbai and then write the output this on a beautifull webpage. Create a new folder saying weather and create all HTML CSS file there and then run this on my browser")
+
+
+    .catch(error => {
+
+        console.error(
+            "ERROR:",
+            error.response?.data || error.message
+        );
+
+    });

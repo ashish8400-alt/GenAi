@@ -10,4 +10,6 @@ example ke sath prompt dete hai
 
 3.  Chain of Thought Prompting - Instructions hey model have some breakdown of problem and then solve it before giving final output.
 
-is hota ye hai ki agar user kuch puch rha hai to thoda to kuch soch ke answer de 
+isme hota ye hai ki agar user kuch puch rha hai to thoda to kuch soch ke answer de 
+
+4. Role Play Prompting

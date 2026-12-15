@@ -5,9 +5,9 @@ dotenv.config({ path: "../.env" });
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
-async function getWeatherData(cityName) {
-  return `The weather in ${cityName} is sunny with a temperature of 25°C. The humidity is around 60% and the wind speed is 10 km/h.`;
-}
+  // async function getWeatherData(cityName) {
+  //   return `The weather in ${cityName} is sunny with a temperature of 25°C. The humidity is around 60% and the wind speed is 10 km/h.`;
+  // }
 
 
 
@@ -110,3 +110,5 @@ async function main(prompt = "") {
 }
 
 main("What is the meaning of life?");
+
+// getWeatherData("Delhi");
