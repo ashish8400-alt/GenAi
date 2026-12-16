@@ -1,3 +1,8 @@
+// 3.  Chain of Thought Prompting - Instructions hey model have some breakdown of problem and then solve it before giving final output.
+
+// isme hota ye hai ki agar user kuch puch rha hai to thoda to kuch soch ke answer de 
+
+
 import Groq from "groq-sdk";
 import dotenv from "dotenv";
 import axios from "axios";
@@ -201,6 +206,7 @@ async function main(prompt = "") {
 
 
 main("What is the weather of Tamkuhi Road, Delhi, Mumbai and then write the output this on a beautifull webpage. Create a new folder saying weather and create all HTML CSS file there and then run this on my browser")
+
 
 
     .catch(error => {
