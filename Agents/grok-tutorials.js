@@ -9,7 +9,7 @@
 
 import Groq from "groq-sdk";
 import dotenv from "dotenv";
-import { z } from "zod";
+// import { z } from "zod";
 
 
 dotenv.config({ path: "../.env" });
@@ -20,16 +20,17 @@ const groq = new Groq({
 
 
 // 1. Schema create karo
-const userSchema = z.object({
-    name: z.string(),
-    age: z.number(),
-    isStudent: z.boolean()
-});
+// const userSchema = z.object({
+//     name: z.string(),
+//     age: z.number(),
+//     isStudent: z.boolean()
+// });
 
 
 async function main() {
 
     const response = await groq.chat.completions.create({
+       model: "openai/gpt-oss-20b",
         messages: [
             {
                 role: "user",
@@ -51,10 +52,17 @@ AI makes work faster, easier, and more efficient.
                 `
             }
         ],
-        model: "openai/gpt-oss-20b",
+        
+       stream:true
     });
 
-    console.log(response.choices[0].message.content);
+    for await (const chunk of response) {
+    process.stdout.write(
+        chunk.choices[0]?.delta?.content || ""
+    );
+}
+
+    // console.log(response.choices[0].message.content);
 }
 
 main();
